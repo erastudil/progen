@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -136,22 +137,29 @@ def main(argv: list[str] | None = None) -> int:
     db_parser("stats", help="show database statistics and counts")
 
     args = parser.parse_args(argv)
-    if args.cmd == "parse":
-        return _cmd_parse(args)
-    if args.cmd == "lint":
-        return _cmd_lint(args)
-    if args.cmd == "syntax":
-        return _cmd_syntax(args)
-    if args.cmd == "prompt":
-        text = load_prompt(args.name)
-        sys.stdout.write(text)
-        if not text.endswith("\n"):
-            sys.stdout.write("\n")
-        return 0
-    if args.cmd == "db":
-        return _cmd_db(args)
-    if args.cmd == "check":
-        return _cmd_check()
+    try:
+        if args.cmd == "parse":
+            return _cmd_parse(args)
+        if args.cmd == "lint":
+            return _cmd_lint(args)
+        if args.cmd == "syntax":
+            return _cmd_syntax(args)
+        if args.cmd == "prompt":
+            text = load_prompt(args.name)
+            sys.stdout.write(text)
+            if not text.endswith("\n"):
+                sys.stdout.write("\n")
+            return 0
+        if args.cmd == "db":
+            return _cmd_db(args)
+        if args.cmd == "check":
+            return _cmd_check()
+    except OSError as exc:
+        print(f"ERROR : {exc}", file=sys.stderr)
+        return 1
+    except UnicodeDecodeError as exc:
+        print(f"ERROR : input is not valid UTF-8 ({exc})", file=sys.stderr)
+        return 1
     return 2
 
 
@@ -350,6 +358,9 @@ def _cmd_db(args: argparse.Namespace) -> int:
             for k, v in st["kinds"].items():
                 print(f"kind {k} : {v}")
             return 0
+    except (ValueError, sqlite3.Error) as exc:
+        print(f"ERROR : {exc}", file=sys.stderr)
+        return 1
     finally:
         db.close()
 
