@@ -673,6 +673,8 @@ class ProgenDB:
         offset: int = 0,
     ) -> list[UnitRecord]:
         """Query units using structured filters and full-text search."""
+        if limit < 0:
+            raise ValueError(f"limit must be >= 0, got {limit}")
         cur = self.conn.cursor()
         conditions: list[str] = []
         params: list[object] = []
@@ -706,8 +708,12 @@ class ProgenDB:
                 params.append(f"{prefix}%")
             elif "-" in pat:
                 parts = pat.split("-", 1)
+                try:
+                    lo, hi = float(parts[0]), float(parts[1])
+                except ValueError:
+                    raise ValueError(f"invalid dewey range: {pat!r} (expected X-Y with numeric bounds)") from None
                 conditions.append("CAST(u.dewey_code AS REAL) >= ? AND CAST(u.dewey_code AS REAL) <= ?")
-                params.extend([float(parts[0]), float(parts[1])])
+                params.extend([lo, hi])
             else:
                 conditions.append("u.dewey_code = ?")
                 params.append(pat)
